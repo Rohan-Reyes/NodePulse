@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  homelab-mcp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: homelab-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: homelab-mcp/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for accidental hardcoded tokens
+        run: |
+          if grep -rnE '(cfut_[A-Za-z0-9]+|AKIA[0-9A-Z]{16}|Bearer [A-Za-z0-9._-]{16,})' --exclude-dir=.git --exclude='*.png' --exclude='*.svg' .; then
+            echo "Potential secret found!"
+            exit 1
+          fi
+          echo "Secret scan clean."

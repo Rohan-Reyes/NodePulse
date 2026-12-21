@@ -6,6 +6,8 @@
 
 **Monitor and control your Linux homelab from the web, Android, and AI agents. Zero extra server runtimes, encrypted auth, auto-failover across LAN, Tailscale, and Cloudflare Tunnel.**
 
+[![Latest release](https://img.shields.io/github/v/release/Rohan-Reyes/NodePulse?label=download&color=10B981)](https://github.com/Rohan-Reyes/NodePulse/releases/latest)
+[![CI](https://github.com/Rohan-Reyes/NodePulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Rohan-Reyes/NodePulse/actions/workflows/ci.yml)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android-companion-app)
 [![Kotlin + Compose](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](#android-companion-app)
 [![Web SPA](https://img.shields.io/badge/Web%20SPA-React%20%2B%20Tailwind-38BDF8?logo=react&logoColor=white)](#web-dashboard)
@@ -13,7 +15,7 @@
 [![Zero Secrets](https://img.shields.io/badge/Secrets-Encrypted%20%2F%20Env%20Only-10B981)](#security-model)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[**API Contract**](docs/hub-api-v2.md) · [**Web Dashboard**](web-dashboard/) · [**Android App**](android-app/) · [**MCP Server**](homelab-mcp/)
+[**Download APK**](https://github.com/Rohan-Reyes/NodePulse/releases/latest) · [**API Contract**](docs/hub-api-v2.md) · [**Web Dashboard**](web-dashboard/) · [**Android App**](android-app/) · [**MCP Server**](homelab-mcp/)
 
 </div>
 

@@ -12,6 +12,7 @@ mcp.json
 node_modules/
 dist/
 .vite/
+*.tsbuildinfo
 
 # Android / Gradle
 android-app/local.properties
