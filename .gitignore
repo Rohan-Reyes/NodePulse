@@ -1,0 +1,26 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.env
+*.jks
+*.keystore
+mcp.json
+!mcp.json.example
+
+# Node / Web / MCP
+node_modules/
+dist/
+.vite/
+
+# Android / Gradle
+android-app/local.properties
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+*.iml
+.idea/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

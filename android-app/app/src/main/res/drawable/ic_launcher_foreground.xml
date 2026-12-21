@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- M700 Hub 3-bar telemetry mark (emerald, blue, violet) -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M29,57 C29,54.2 31.2,52 34,52 H39 C41.8,52 44,54.2 44,57 V75 C44,77.8 41.8,80 39,80 H34 C31.2,80 29,77.8 29,75 Z" />
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M46.5,43 C46.5,40.2 48.7,38 51.5,38 H56.5 C59.3,38 61.5,40.2 61.5,43 V75 C61.5,77.8 59.3,80 56.5,80 H51.5 C48.7,80 46.5,77.8 46.5,75 Z" />
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M64,31 C64,28.2 66.2,26 69,26 H74 C76.8,26 79,28.2 79,31 V75 C79,77.8 76.8,80 74,80 H69 C66.2,80 64,77.8 64,75 Z" />
+</vector>

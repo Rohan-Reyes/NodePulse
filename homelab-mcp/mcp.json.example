@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "homelab-m700": {
+      "command": "node",
+      "args": ["C:/Users/User/projects/m700-hub/homelab-mcp/dist/index.js"],
+      "env": {
+        "HUB_API_URL": "${HUB_API_URL}",
+        "HUB_API_TOKEN": "${HUB_API_TOKEN}",
+        "CLOUDFLARE_API_TOKEN": "${CLOUDFLARE_API_TOKEN}",
+        "CLOUDFLARE_ACCOUNT_ID": "${CLOUDFLARE_ACCOUNT_ID}"
+      }
+    }
+  }
+}
