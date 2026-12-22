@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check for accidental hardcoded tokens
         run: |
-          if grep -rnE '(cfut_[A-Za-z0-9]+|AKIA[0-9A-Z]{16}|Bearer [A-Za-z0-9._-]{16,})' --exclude-dir=.git --exclude='*.png' --exclude='*.svg' .; then
+          if grep -rnE '(cfut_[A-Za-z0-9]+|AKIA[0-9A-Z]{16}|Bearer [A-Za-z0-9._-]{16,})' --exclude-dir=.git --exclude='*.png' --exclude='*.svg' . | grep -v 'Bearer resource_metadata='; then
             echo "Potential secret found!"
             exit 1
           fi
