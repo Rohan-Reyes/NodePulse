@@ -54,7 +54,7 @@ Most homelab dashboards only show graphs, need a stack of containers, or put con
 | **Web app launcher** | Opens your self-hosted apps on whichever route is active, with their own icons, search and filters. |
 | **Outage monitor** | Android checks the server about every 15 minutes and notifies you when it goes down, comes back, loses gigabit or loses internet. |
 | **Speedtest** | Ping, download and upload between your device and the server, with history. |
-| **Widgets and tiles** | Three Android home-screen widgets, plus Quick Settings tiles for the alarm and for pausing Pi-hole. |
+| **Widgets and tiles** | Three Android home-screen widgets: a server overview that shows more as you make it bigger (up to service count, network speed and alarm and Pi-hole switches), alarm and Pi-hole controls, and a one-row status badge. The overview and badge say when the server is unreachable and when it was last seen, and switches are disabled then and on the read-only tunnel. They use your accent colour, and tapping the status or meters opens the app. Quick Settings tiles cover the alarm and pausing Pi-hole. |
 | **Make it yours** | Server name, five accent colours, pinned services, and automatic or fixed route. |
 | **AI agents** | An MCP server with service control, logs and Pi-hole, plus Cloudflare DNS and tunnel tools that need explicit confirmation to write. |
 

@@ -2,7 +2,8 @@
     <string name="app_name">NodePulse</string>
     <string name="tile_lan_alarm">NodePulse Alarm</string>
     <string name="tile_pihole_pause">Pi-hole 5m</string>
-    <string name="widget_description">NodePulse server status, CPU/Temp, NIC link, and Pi-hole state</string>
-    <string name="widget_controls_description">1-tap alarm toggle and Pi-hole 5m pause</string>
-    <string name="widget_badge_description">Compact NodePulse online/offline status badge</string>
+    <string name="widget_description">Server health at a glance. Make it taller to add the alarm and Pi-hole switches.</string>
+    <string name="widget_controls_description">Switch the speaker alarm and pause Pi-hole for 5 minutes</string>
+    <string name="widget_badge_description">Compact server status and temperature</string>
+    <string name="widget_loading">Open NodePulse to load</string>
 </resources>

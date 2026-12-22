@@ -10,17 +10,15 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.glance.appwidget.updateAll
 import androidx.work.*
 import site.atensystems.m700hub.MainActivity
 import site.atensystems.m700hub.R
 import site.atensystems.m700hub.data.ConnectionStore
 import site.atensystems.m700hub.data.HubApiClient
 import site.atensystems.m700hub.data.RouteKind
+import site.atensystems.m700hub.data.HubSnapshot
 import site.atensystems.m700hub.data.monitorState
-import site.atensystems.m700hub.widget.HubWidget
-import site.atensystems.m700hub.widget.QuickControlsWidget
-import site.atensystems.m700hub.widget.StatusBadgeWidget
+import site.atensystems.m700hub.widget.WidgetRepo
 import java.util.concurrent.TimeUnit
 
 class ServerMonitorWorker(
@@ -39,6 +37,8 @@ class ServerMonitorWorker(
         val (route, base) = client.resolveEndpoint()
         val prevState = store.getLastServerState() // "up" | "down" | "slow" | "offline" | ""
 
+        var latest: HubSnapshot? = null
+
         if (route == RouteKind.OFFLINE) {
             store.recordMonitorResult("down")
             if (prevState != "down") {
@@ -51,6 +51,7 @@ class ServerMonitorWorker(
             }
         } else {
             val snap = runCatching { client.fetchSnapshot(base) }.getOrNull()
+            latest = snap
             if (snap == null) {
                 store.recordMonitorResult("down")
                 if (prevState != "down") {
@@ -94,10 +95,7 @@ class ServerMonitorWorker(
             }
         }
 
-        // Refresh all Glance widgets after every check
-        runCatching { HubWidget().updateAll(applicationContext) }
-        runCatching { QuickControlsWidget().updateAll(applicationContext) }
-        runCatching { StatusBadgeWidget().updateAll(applicationContext) }
+        WidgetRepo.publish(applicationContext, route, latest)
 
         return Result.success()
     }

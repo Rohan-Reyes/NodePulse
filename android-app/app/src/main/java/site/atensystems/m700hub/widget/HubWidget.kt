@@ -1,88 +1,112 @@
 package site.atensystems.m700hub.widget
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.clickable
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Column
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
+import androidx.glance.layout.*
+import site.atensystems.m700hub.R
 import site.atensystems.m700hub.data.ConnectionStore
-import site.atensystems.m700hub.data.HubApiClient
+import site.atensystems.m700hub.ui.rate
+import site.atensystems.m700hub.ui.theme.*
 
+private val SMALL = DpSize(120.dp, 90.dp)
+private val WIDE = DpSize(240.dp, 90.dp)
+private val SWITCHES = DpSize(240.dp, 172.dp)
+private val TALL = DpSize(240.dp, 208.dp)
+
+/** Server overview. Shows more as it gets bigger: status, then all four meters, then the switches, then services and network. */
 class HubWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val client = HubApiClient(ConnectionStore(context))
-        val snap = runCatching {
-            val (_, base) = client.resolveEndpoint()
-            client.fetchSnapshot(base)
-        }.getOrNull()
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, SWITCHES, TALL))
 
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        WidgetRepo.load(context)
+        val accent = AccentPreset.fromKey(ConnectionStore(context).load().accentKey)
         provideContent {
-            GlanceTheme {
-                Column(
-                    modifier = GlanceModifier
-                        .fillMaxSize()
-                        .background(GlanceTheme.colors.surface)
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (snap != null) "NodePulse • Online" else "NodePulse • Offline",
-                            style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
-                        )
-                        Spacer(modifier = GlanceModifier.defaultWeight())
-                        Text(
-                            text = "Refresh",
-                            style = TextStyle(color = GlanceTheme.colors.primary),
-                            modifier = GlanceModifier.clickable(actionRunCallback<RefreshWidgetAction>()),
-                        )
-                    }
-                    Spacer(modifier = GlanceModifier.height(6.dp))
-                    Text(
-                        text = if (snap != null) {
-                            "CPU ${snap.system.cpuPercent?.let { "%.1f%%".format(it) } ?: "—"}  •  ${snap.system.tempC?.let { "%.0f°C".format(it) } ?: "—"}"
-                        } else {
-                            "Tap Refresh to reconnect"
-                        },
-                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant),
-                    )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
-                    Text(
-                        text = if (snap != null) {
-                            "${snap.system.nicSpeed}  •  Pi-hole: ${snap.extras?.pihole?.blocking ?: "—"}"
-                        } else {
-                            "—"
-                        },
-                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant),
-                    )
+            val f = rememberFrame(accent.color, accent.onColor)
+            val size = LocalSize.current
+            WidgetCard(wholeCardOpensApp = size.width < WIDE.width) {
+                when {
+                    size.width < WIDE.width -> SmallOverview(f)
+                    size.height < SWITCHES.height -> WideOverview(f)
+                    else -> TallOverview(f, details = size.height >= TALL.height)
                 }
             }
         }
     }
 }
 
-class RefreshWidgetAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        HubWidget().update(context, glanceId)
+@Composable
+private fun SmallOverview(f: WidgetFrame) {
+    val s = f.state
+    Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(R.drawable.ic_widget_dot, s.health.color, 9.dp)
+            Spacer(GlanceModifier.width(8.dp))
+            Label(s.headline, 14.sp, TextPrimary, bold = true)
+        }
+        Label(f.caption(LocalContext.current), 11.sp)
+        Spacer(GlanceModifier.height(10.dp))
+        Row(GlanceModifier.fillMaxWidth()) {
+            Meter("CPU", pct(s.cpu), s.cpu, levelColor(s.cpu, 75.0, 90.0), s.online, GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.width(12.dp))
+            Meter("Temp", tempLabel(s.tempC), s.tempC, levelColor(s.tempC, 70.0, 85.0), s.online, GlanceModifier.defaultWeight())
+        }
+    }
+}
+
+@Composable
+private fun WideOverview(f: WidgetFrame) {
+    Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Header(f)
+        Spacer(GlanceModifier.height(8.dp))
+        Meters(f)
+    }
+}
+
+@Composable
+private fun TallOverview(f: WidgetFrame, details: Boolean) {
+    val s = f.state
+    Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Header(f)
+        Spacer(GlanceModifier.height(8.dp))
+        Meters(f)
+        if (details && s.online) {
+            Spacer(GlanceModifier.height(12.dp))
+            Row(GlanceModifier.fillMaxWidth().opensApp()) {
+                Label("${s.servicesUp}/${s.servicesTotal} services", modifier = GlanceModifier.defaultWeight())
+                Label("↓ ${rate(s.rxBps)}  ↑ ${rate(s.txBps)}")
+            }
+        }
+        Spacer(GlanceModifier.height(12.dp))
+        Row(GlanceModifier.fillMaxWidth().height(48.dp)) {
+            AlarmButton(f, GlanceModifier.defaultWeight().fillMaxHeight())
+            Spacer(GlanceModifier.width(8.dp))
+            PiHoleButton(f, GlanceModifier.defaultWeight().fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun Meters(f: WidgetFrame) {
+    val s = f.state
+    Row(GlanceModifier.fillMaxWidth().opensApp()) {
+        Meter("CPU", pct(s.cpu), s.cpu, levelColor(s.cpu, 75.0, 90.0), s.online, GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.width(12.dp))
+        Meter("Memory", pct(s.memPct), s.memPct, levelColor(s.memPct, 80.0, 92.0), s.online, GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.width(12.dp))
+        Meter("Temp", tempLabel(s.tempC), s.tempC, levelColor(s.tempC, 70.0, 85.0), s.online, GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.width(12.dp))
+        Meter("Storage", pct(s.diskPct), s.diskPct, levelColor(s.diskPct, 80.0, 92.0), s.online, GlanceModifier.defaultWeight())
     }
 }
 

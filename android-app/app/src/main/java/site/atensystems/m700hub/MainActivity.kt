@@ -53,6 +53,7 @@ import site.atensystems.m700hub.data.*
 import site.atensystems.m700hub.monitor.ServerMonitorWorker
 import site.atensystems.m700hub.ui.*
 import site.atensystems.m700hub.ui.theme.*
+import site.atensystems.m700hub.widget.WidgetRepo
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,6 +94,12 @@ class MainActivity : FragmentActivity() {
                 )
             }
         }
+    }
+
+    /** Alarm, Pi-hole or accent may have changed in the app: bring the widgets up to date. */
+    override fun onStop() {
+        super.onStop()
+        WidgetRepo.refreshInBackground(applicationContext)
     }
 
     private fun promptBiometric(action: String, onAuthorized: () -> Unit) {
