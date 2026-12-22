@@ -48,7 +48,7 @@ class StatusBadgeWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (up) "● M700 UP" else "● M700 DOWN",
+                        text = if (up) "● NodePulse UP" else "● NodePulse DOWN",
                         style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
                     )
                     Spacer(modifier = GlanceModifier.defaultWeight())

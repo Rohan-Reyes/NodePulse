@@ -76,7 +76,9 @@ export interface ServiceItem {
   cpu_percent: number;
   uptime_s: number;
   restarts: number;
-  availability: number;
+  availability: number | null;
+  /** Stopped on purpose, e.g. TV services while the TV is off. */
+  standby?: boolean;
   port: number | null;
   port_open: boolean | null;
   link: ServiceLink | null;
@@ -87,6 +89,10 @@ export interface LanAlarmState {
   state: 'ok' | 'slow' | 'down';
   carrier: number;
   speed: number | null;
+  internet?: boolean | null;
+  quiet?: boolean;
+  quiet_start?: string | null;
+  quiet_end?: string | null;
 }
 
 export interface PiHoleExtras {
@@ -99,6 +105,27 @@ export interface PiHoleExtras {
   timer: number | null;
 }
 
+export interface EnergyStats {
+  kwh?: number | null;
+  since?: number | null;
+  min_w?: number | null;
+  avg_w?: number | null;
+  peak_w?: number | null;
+  peak_ts?: number | null;
+  avg_24h_w?: number | null;
+  peak_24h_w?: number | null;
+  daily_kwh?: number | null;
+  daily_cost?: number | null;
+  monthly_kwh?: number | null;
+  monthly_cost?: number | null;
+  yearly_kwh?: number | null;
+  yearly_cost?: number | null;
+  wall_monthly_kwh?: number | null;
+  wall_monthly_cost?: number | null;
+  currency?: string | null;
+  cost_per_kwh?: number | null;
+}
+
 export interface HubSnapshot {
   generated_at: number;
   system: SystemInfo;
@@ -106,8 +133,8 @@ export interface HubSnapshot {
     cores?: Array<Record<string, unknown>>;
     pmic?: Record<string, unknown>;
     throttled?: Record<string, unknown>;
-    energy?: Record<string, unknown>;
-  };
+    energy?: EnergyStats | null;
+  } | null;
   extras?: {
     pihole?: PiHoleExtras;
     visitors?: Record<string, unknown>;
@@ -135,11 +162,74 @@ export interface HubMeta {
   alert_webhook_configured: boolean;
 }
 
+export interface DiskActivity {
+  dev: string;
+  label?: string | null;
+  model?: string | null;
+  mounts?: string[] | null;
+  read_bps?: number | null;
+  write_bps?: number | null;
+  read_iops?: number | null;
+  write_iops?: number | null;
+  busy_pct?: number | null;
+}
+
+/** One sample: "t" plus a [read_bps, write_bps] pair per disk device. */
+export interface DiskSample {
+  t: number;
+  [dev: string]: number | number[];
+}
+
+export interface SystemdUnit {
+  unit: string;
+  desc?: string | null;
+  pid?: number | null;
+  memory?: number | null;
+  uptime_s?: number | null;
+  tracked?: boolean;
+}
+
+export interface RunningContainer {
+  name: string;
+  state?: string | null;
+  status?: string | null;
+  image?: string | null;
+  ports?: number[] | null;
+}
+
+export interface ProcessInfo {
+  pid: number;
+  name?: string | null;
+  cmd?: string | null;
+  user?: string | null;
+  state?: string | null;
+  cpu?: number | null;
+  rss?: number | null;
+  mem_pct?: number | null;
+  threads?: number | null;
+  age_s?: number | null;
+}
+
 export interface ActivityResponse {
   generated_at: number;
-  disk: Record<string, unknown>;
-  running: Array<Record<string, unknown>>;
-  processes: Array<Record<string, unknown>>;
+  disk?: {
+    disks?: DiskActivity[];
+    history?: DiskSample[];
+    sample_sec?: number;
+  } | null;
+  running?: {
+    systemd?: SystemdUnit[];
+    failed?: string[];
+    containers?: RunningContainer[];
+  } | null;
+  processes?: {
+    list?: ProcessInfo[];
+    total?: number | null;
+    threads?: number | null;
+    running?: number | null;
+    cores?: number | null;
+    interval_s?: number | null;
+  } | null;
 }
 
 export interface HistoryPoint {
@@ -153,11 +243,31 @@ export interface HistoryPoint {
   [key: string]: unknown;
 }
 
+export interface Hyper120Version {
+  v?: string | null;
+  total?: number | null;
+  active_24h?: number | null;
+}
+
 export interface Hyper120Response {
   range: string;
   bucket_sec: number;
-  days: Array<Record<string, unknown>>;
-  summary: Record<string, unknown>;
+  days?: Array<{ t?: number; date?: string | null; new_users?: number | null }>;
+  summary?: {
+    versions?: Hyper120Version[] | null;
+    [key: string]: number | string | null | Hyper120Version[] | undefined;
+  } | null;
+}
+
+export interface SpeedtestResult {
+  id?: string;
+  timestamp?: string | null;
+  device?: string | null;
+  connectionType?: string | null;
+  downloadMbps?: number | null;
+  uploadMbps?: number | null;
+  pingMs?: number | null;
+  jitterMs?: number | null;
 }
 
 export type RouteMode = 'auto' | 'lan' | 'tailscale' | 'tunnel';
@@ -209,8 +319,17 @@ export function resolveAppUrl(link: ServiceLink | null, mode: RouteMode): string
   return '#';
 }
 
+export function fmtNum(n: number | null | undefined, digits = 1): string {
+  return n == null || !Number.isFinite(n) ? '—' : n.toFixed(digits);
+}
+
+export function fmtPct(n: number | null | undefined): string {
+  return n == null || !Number.isFinite(n) ? '—' : `${n.toFixed(1)}%`;
+}
+
 export function fmtBytes(b: number | null | undefined): string {
-  if (!b || b <= 0) return '0 B';
+  if (b == null || !Number.isFinite(b)) return '—';
+  if (b <= 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let v = b;
   let i = 0;
@@ -222,7 +341,8 @@ export function fmtBytes(b: number | null | undefined): string {
 }
 
 export function fmtBps(bps: number | null | undefined): string {
-  if (!bps || bps < 0) return '0 B/s';
+  if (bps == null || !Number.isFinite(bps)) return '—';
+  if (bps <= 0) return '0 B/s';
   return `${fmtBytes(bps)}/s`;
 }
 

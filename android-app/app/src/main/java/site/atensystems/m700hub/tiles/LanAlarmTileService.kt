@@ -14,10 +14,19 @@ class LanAlarmTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        qsTile?.apply {
-            label = "LAN Alarm"
-            state = Tile.STATE_ACTIVE
-            updateTile()
+        val tile = qsTile ?: return
+        scope.launch {
+            val alarm = runCatching {
+                val client = HubApiClient(ConnectionStore(applicationContext))
+                client.fetchSnapshot(client.resolveEndpoint().second).lanAlarm
+            }.getOrNull()
+            tile.label = when (alarm?.enabled) {
+                true -> "Alarm ON"
+                false -> "Alarm OFF"
+                null -> "NodePulse Alarm"
+            }
+            tile.state = if (alarm?.enabled == true) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.updateTile()
         }
     }
 

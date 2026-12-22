@@ -11,9 +11,12 @@ import {
   Power,
   ShieldCheck,
   ShieldOff,
+  Star,
   Thermometer,
 } from 'lucide-react';
-import { fmtBps, fmtBytes, fmtUptime, type HubSnapshot } from '../types';
+import { fmtBps, fmtBytes, fmtNum, fmtPct, fmtUptime, type HubSnapshot, type ServiceItem } from '../types';
+import { serviceKey } from '../hooks/usePins';
+import { PinButton, statusDot } from '../components/ui';
 import { Sparkline } from '../components/Sparkline';
 
 interface OverviewViewProps {
@@ -28,6 +31,9 @@ interface OverviewViewProps {
   onTestAlarm: () => void;
   onTogglePihole: () => void;
   onOpenReboot: () => void;
+  pins: string[];
+  onTogglePin: (s: ServiceItem) => void;
+  onSelectService: (s: ServiceItem) => void;
 }
 
 export function OverviewView({
@@ -42,16 +48,23 @@ export function OverviewView({
   onTestAlarm,
   onTogglePihole,
   onOpenReboot,
+  pins,
+  onTogglePin,
+  onSelectService,
 }: OverviewViewProps) {
+  const pinned = snapshot.services.filter((s) => pins.includes(serviceKey(s)));
   const sys = snapshot.system;
   const la = snapshot.lan_alarm;
   const ph = snapshot.extras?.pihole;
   const memPct = sys.mem_total ? (sys.mem_used / sys.mem_total) * 100 : 0;
   const diskPct = sys.disk_total ? (sys.disk_used / sys.disk_total) * 100 : 0;
-  const failingSvcs = snapshot.services.filter((s) => s.active !== 'active');
+  const failingSvcs = snapshot.services.filter((s) => s.active !== 'active' && !s.standby);
+  const standbyCount = snapshot.services.filter((s) => s.standby).length;
+  const expectedCount = snapshot.services.length - standbyCount;
   const alerts: string[] = [];
   if (la?.state === 'down') alerts.push('LAN (eno1) is DISCONNECTED!');
   else if (la?.state === 'slow') alerts.push(`LAN (eno1) linked at ${la.speed ?? '?'} Mb/s (expected 1000 Mb/s)`);
+  if (la?.internet === false && la.state !== 'down') alerts.push('Internet is unreachable from the server');
   if ((sys.temp_c ?? 0) >= 80) alerts.push(`CPU temperature elevated: ${sys.temp_c?.toFixed(1)}°C`);
   if (failingSvcs.length > 0) alerts.push(`${failingSvcs.length} service(s) inactive: ${failingSvcs.map((s) => s.name).join(', ')}`);
 
@@ -93,19 +106,20 @@ export function OverviewView({
                 Uptime <b className="text-zinc-900 dark:text-zinc-100">{fmtUptime(sys.uptime_s)}</b>
               </span>
               <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 dark:border-zinc-700 dark:bg-zinc-800/70">
-                NIC <b className="text-zinc-900 dark:text-zinc-100">{sys.nic_speed}</b>
+                NIC <b className="text-zinc-900 dark:text-zinc-100">{sys.nic_speed || '—'}</b>
               </span>
               <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 dark:border-zinc-700 dark:bg-zinc-800/70">
                 Load{' '}
                 <b className="tabular-nums text-zinc-900 dark:text-zinc-100">
-                  {(sys.load || []).map((x) => x.toFixed(2)).join(' / ')}
+                  {(sys.load || []).map((x) => fmtNum(x, 2)).join(' / ') || '—'}
                 </b>
               </span>
               <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 dark:border-zinc-700 dark:bg-zinc-800/70">
                 Services{' '}
                 <b className="text-emerald-600 dark:text-emerald-400">
-                  {snapshot.services.length - failingSvcs.length}/{snapshot.services.length}
+                  {expectedCount - failingSvcs.length}/{expectedCount}
                 </b>
+                {standbyCount > 0 && ` · ${standbyCount} on standby (TV off)`}
               </span>
             </div>
           </div>
@@ -121,7 +135,7 @@ export function OverviewView({
               }`}
             >
               {la?.enabled !== false ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-              LAN Alarm: {la?.enabled !== false ? 'ON' : 'OFF'}
+              Alarm: {la?.enabled === false ? 'OFF' : la?.quiet ? `ON (silent until ${la.quiet_end})` : 'ON'}
             </button>
             <button
               onClick={onTestAlarm}
@@ -148,20 +162,50 @@ export function OverviewView({
         </div>
       </div>
 
+      {/* Pinned services */}
+      <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/70">
+        <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          <Star className="h-3.5 w-3.5 text-amber-500" /> Pinned Services ({pinned.length})
+        </div>
+        {pinned.length === 0 ? (
+          <p className="text-xs text-zinc-500">Star a service in the Services view to keep it here.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {pinned.map((s) => (
+              <div
+                key={serviceKey(s)}
+                className="flex items-center gap-1 rounded-xl border border-zinc-200/80 bg-zinc-50 pr-1 text-xs dark:border-zinc-800 dark:bg-zinc-950/60"
+              >
+                <button onClick={() => onSelectService(s)} className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${statusDot(s)}`} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold text-zinc-900 dark:text-zinc-100">{s.name}</span>
+                    <span className="block truncate text-[10px] text-zinc-500">
+                      {s.standby ? 'Standby (TV off)' : s.active === 'active' ? `CPU ${fmtPct(s.cpu_percent)} · ${fmtBytes(s.memory)}` : s.active}
+                    </span>
+                  </span>
+                </button>
+                <PinButton pinned onClick={() => onTogglePin(s)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* 6 KPI Sparkline Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <KpiCard
           label="CPU Usage"
           icon={<Cpu className="h-4 w-4 text-emerald-500" />}
-          value={`${(sys.cpu_percent ?? 0).toFixed(1)}%`}
-          sub={`${sys.cores} cores · max ${sys.max_mhz} MHz`}
+          value={fmtPct(sys.cpu_percent)}
+          sub={`${sys.cores ?? '—'} cores · max ${sys.max_mhz ?? '—'} MHz`}
           series={cpuSeries}
           color="#10b981"
         />
         <KpiCard
           label="Memory"
           icon={<MemoryStick className="h-4 w-4 text-sky-500" />}
-          value={`${memPct.toFixed(0)}%`}
+          value={sys.mem_total && sys.mem_used != null ? `${memPct.toFixed(0)}%` : '—'}
           sub={`${fmtBytes(sys.mem_used)} / ${fmtBytes(sys.mem_total)}`}
           series={memSeries}
           color="#0ea5e9"
@@ -170,7 +214,7 @@ export function OverviewView({
           label="CPU Temp"
           icon={<Thermometer className="h-4 w-4 text-amber-500" />}
           value={sys.temp_c != null ? `${sys.temp_c.toFixed(1)}°C` : '—'}
-          sub={`HDD ${sys.drives?.[0]?.temp_c ?? '—'}°C · SSD ${sys.drives?.[1]?.temp_c ?? '—'}°C`}
+          sub={(sys.drives ?? []).map((d) => `${d.kind} ${d.temp_c != null ? `${d.temp_c}°C` : '—'}`).join(' · ') || '—'}
           series={tempSeries}
           color="#f59e0b"
         />
@@ -178,7 +222,7 @@ export function OverviewView({
           label="Network (eno1)"
           icon={<Network className="h-4 w-4 text-violet-500" />}
           value={fmtBps(sys.net_rx_bps)}
-          sub={`TX ${fmtBps(sys.net_tx_bps)} · ${sys.nic_speed}`}
+          sub={`TX ${fmtBps(sys.net_tx_bps)} · ${sys.nic_speed || '—'}`}
           series={rxSeries}
           color="#8b5cf6"
         />
@@ -216,10 +260,10 @@ export function OverviewView({
             </button>
           </div>
           <div className="mt-2 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
-            {ph ? `${ph.percent.toFixed(1)}%` : '—'}
+            {fmtPct(ph?.percent)}
           </div>
           <div className="mt-0.5 text-xs text-zinc-500">
-            {ph ? `${ph.blocked.toLocaleString()} blocked of ${ph.queries.toLocaleString()} queries` : 'Waiting for stats'}
+            {ph ? `${ph.blocked?.toLocaleString() ?? '—'} blocked of ${ph.queries?.toLocaleString() ?? '—'} queries` : 'Waiting for stats'}
           </div>
         </div>
       </div>

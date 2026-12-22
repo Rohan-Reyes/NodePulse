@@ -1,0 +1,15 @@
+[Unit]
+Description=NodePulse alarm (internal speaker: LAN drop, slow link, or internet unreachable)
+After=sound.target network.target
+
+[Service]
+Environment=IFACE=eno1 EXPECT_MBPS=1000
+# No sound between these times (local time). Set both the same to disable.
+Environment=QUIET_START=22:00 QUIET_END=07:00
+RuntimeDirectory=lan-beep
+ExecStart=/usr/bin/python3 /usr/local/bin/lan-beep.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,8 +1,8 @@
 <resources>
     <string name="app_name">NodePulse</string>
-    <string name="tile_lan_alarm">LAN Alarm</string>
+    <string name="tile_lan_alarm">NodePulse Alarm</string>
     <string name="tile_pihole_pause">Pi-hole 5m</string>
     <string name="widget_description">NodePulse server status, CPU/Temp, NIC link, and Pi-hole state</string>
-    <string name="widget_controls_description">1-tap LAN Alarm toggle and Pi-hole 5m pause</string>
+    <string name="widget_controls_description">1-tap alarm toggle and Pi-hole 5m pause</string>
     <string name="widget_badge_description">Compact NodePulse online/offline status badge</string>
 </resources>

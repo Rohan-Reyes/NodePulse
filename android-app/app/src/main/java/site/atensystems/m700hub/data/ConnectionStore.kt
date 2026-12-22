@@ -12,6 +12,27 @@ enum class RouteKind(val label: String, val readOnly: Boolean) {
     OFFLINE("Offline", true),
 }
 
+/** Which configured URL to use. Auto tries LAN, then Tailscale, then Tunnel. */
+enum class RouteMode(val key: String, val label: String) {
+    AUTO("auto", "Auto"),
+    LAN("lan", "LAN"),
+    TAILSCALE("tailscale", "Tailscale"),
+    TUNNEL("tunnel", "Tunnel");
+
+    companion object {
+        fun fromKey(key: String?): RouteMode = entries.firstOrNull { it.key == key } ?: AUTO
+    }
+}
+
+fun routeCandidates(config: ConnectionConfig, mode: RouteMode): List<Pair<RouteKind, String>> =
+    listOf(
+        Triple(RouteMode.LAN, RouteKind.LAN, config.lanUrl),
+        Triple(RouteMode.TAILSCALE, RouteKind.TAILSCALE, config.tailscaleUrl),
+        Triple(RouteMode.TUNNEL, RouteKind.TUNNEL, config.tunnelUrl),
+    )
+        .filter { (m, _, url) -> url.isNotBlank() && (mode == RouteMode.AUTO || mode == m) }
+        .map { (_, kind, url) -> kind to url }
+
 data class ConnectionConfig(
     val serverName: String = "NodePulse",
     val lanUrl: String = "",
@@ -57,6 +78,12 @@ class ConnectionStore(context: Context) {
             .apply()
     }
 
+    fun getRouteMode(): RouteMode = RouteMode.fromKey(prefs.getString(KEY_ROUTE_MODE, null))
+
+    fun setRouteMode(mode: RouteMode) {
+        prefs.edit().putString(KEY_ROUTE_MODE, mode.key).apply()
+    }
+
     fun getPinnedServices(): Set<String> =
         prefs.getStringSet(KEY_PINNED, emptySet())?.toSet() ?: emptySet()
 
@@ -91,6 +118,7 @@ class ConnectionStore(context: Context) {
         private const val KEY_TUNNEL = "tunnel_url"
         private const val KEY_TOKEN = "bearer_token"
         private const val KEY_ACCENT = "accent_key"
+        private const val KEY_ROUTE_MODE = "route_mode"
         private const val KEY_PINNED = "pinned_services"
         private const val KEY_MONITOR_ENABLED = "monitor_enabled"
         private const val KEY_LAST_STATE = "last_server_state"

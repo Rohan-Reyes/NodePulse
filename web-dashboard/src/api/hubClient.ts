@@ -1,4 +1,4 @@
-import type { ActivityResponse, HistoryPoint, HubMeta, HubSnapshot, Hyper120Response, LanAlarmState } from '../types';
+import type { ActivityResponse, HistoryPoint, HubMeta, HubSnapshot, Hyper120Response, LanAlarmState, SpeedtestResult } from '../types';
 
 const TOKEN_KEY = 'm700_hub_bearer_token';
 
@@ -53,6 +53,12 @@ export async function fetchHistory(): Promise<{ points: HistoryPoint[] }> {
 
 export async function fetchHyper120(range: '24h' | '7d' | '30d'): Promise<Hyper120Response> {
   const r = await fetch(`/hub-api/hyper120-history?range=${range}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+export async function fetchSpeedtestHistory(): Promise<{ history?: SpeedtestResult[] }> {
+  const r = await fetch('/speedtest/api/history', { cache: 'no-store' });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }

@@ -46,7 +46,7 @@ class HubWidget : GlanceAppWidget() {
                 ) {
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (snap != null) "M700 Online" else "M700 Offline",
+                            text = if (snap != null) "NodePulse • Online" else "NodePulse • Offline",
                             style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
                         )
                         Spacer(modifier = GlanceModifier.defaultWeight())
@@ -59,7 +59,7 @@ class HubWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(6.dp))
                     Text(
                         text = if (snap != null) {
-                            "CPU ${"%.1f".format(snap.system.cpuPercent)}%  •  ${snap.system.tempC?.let { "%.0f°C".format(it) } ?: "—"}"
+                            "CPU ${snap.system.cpuPercent?.let { "%.1f%%".format(it) } ?: "—"}  •  ${snap.system.tempC?.let { "%.0f°C".format(it) } ?: "—"}"
                         } else {
                             "Tap Refresh to reconnect"
                         },

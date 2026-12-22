@@ -34,8 +34,8 @@ export function CommandPalette({
   const results = useMemo(() => {
     const term = q.trim().toLowerCase();
     const actions = [
-      { id: 'act-toggle-alarm', label: 'Toggle LAN Alarm', hint: 'Quick Action', icon: Bell, run: () => onToggleAlarm() },
-      { id: 'act-test-alarm', label: 'Test LAN Alarm Beep', hint: 'Quick Action', icon: Bell, run: () => onTestAlarm() },
+      { id: 'act-toggle-alarm', label: 'Toggle Alarm', hint: 'Quick Action', icon: Bell, run: () => onToggleAlarm() },
+      { id: 'act-test-alarm', label: 'Test Alarm', hint: 'Quick Action', icon: Bell, run: () => onTestAlarm() },
       { id: 'act-speedtest', label: 'Open Speedtest (/speedtest/)', hint: 'Tool', icon: Gauge, run: () => window.open('/speedtest/', '_self') },
       { id: 'v-overview', label: 'Go to Overview', hint: 'View', icon: Grid3X3, run: () => onSelectView('overview') },
       { id: 'v-webapps', label: 'Go to Web Apps', hint: 'View', icon: Grid3X3, run: () => onSelectView('webapps') },
@@ -53,7 +53,7 @@ export function CommandPalette({
     const svcItems = services.map((s) => ({
       id: `svc-${s.unit}-${s.name}`,
       label: s.name,
-      hint: `Service · ${s.unit} (${s.active})`,
+      hint: `Service · ${s.unit} (${s.standby ? 'standby' : s.active})`,
       icon: Layers,
       run: () => onSelectService(s),
     }));

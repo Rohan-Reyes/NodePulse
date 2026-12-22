@@ -46,11 +46,13 @@ Server-Sent Events (`text/event-stream`) pushing live snapshots every **2 second
   "system": { "...": "same schema as /hub-api/status" },
   "hardware": { "...": "same schema as /hub-api/status" },
   "extras": { "...": "pihole, lan, etc." },
-  "lan_alarm": { "enabled": true, "state": "ok", "carrier": 1, "speed": 1000 },
+  "lan_alarm": { "enabled": true, "state": "ok", "carrier": 1, "speed": 1000, "internet": true, "quiet": false, "quiet_start": "22:00", "quiet_end": "07:00" },
   "services": [ { "group": "...", "unit": "...", "name": "...", "active": "active", "sub": "running", "port_open": true, "link": {} } ],
   "deltas": [ { "unit": "...", "name": "...", "prev": "active", "cur": "failed" } ]
 }
 ```
+
+Each service also has `"standby": true` when it is stopped on purpose (TV services while the TV is off). Clients must not count those as faults. A crashed unit (`failed`), or one that has not started 90 seconds after the TV turned on, is never standby. `availability` is `null` for these units.
 
 ### `POST /hub-api/v2/services/{unit}/{action}`
 - **Auth:** Bearer required (`401` if missing/invalid).
@@ -73,8 +75,9 @@ Server-Sent Events (`text/event-stream`) pushing live snapshots every **2 second
 - **Response (`202`):** `{ "ok": true, "action": "reboot", "scheduled_in_s": 1.5 }`
 
 ### `POST /hub-api/v2/lan-alarm`
+- Sound comes from `server/lan-beep/` (`lan-beep.service`): link down/slow repeats every 5 s, internet unreachable every 30 s, silent during `QUIET_START`-`QUIET_END`. `internet` is `null` when the service is not reporting. The state is also in `GET /hub-api/status`.
 - **Auth:** Bearer required; JSON body `{ "enabled": true|false }`.
-- **Response (`200`):** `{ "enabled": true, "state": "ok", "carrier": 1, "speed": 1000 }`
+- **Response (`200`):** `{ "enabled": true, "state": "ok", "carrier": 1, "speed": 1000, "internet": true, "quiet": false, "quiet_start": "22:00", "quiet_end": "07:00" }`
 
 ### `POST /hub-api/v2/lan-alarm/test`
 - **Auth:** Bearer required; JSON body `{}`.

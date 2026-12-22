@@ -13,9 +13,11 @@ import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.updateAll
 import androidx.work.*
 import site.atensystems.m700hub.MainActivity
+import site.atensystems.m700hub.R
 import site.atensystems.m700hub.data.ConnectionStore
 import site.atensystems.m700hub.data.HubApiClient
 import site.atensystems.m700hub.data.RouteKind
+import site.atensystems.m700hub.data.monitorState
 import site.atensystems.m700hub.widget.HubWidget
 import site.atensystems.m700hub.widget.QuickControlsWidget
 import site.atensystems.m700hub.widget.StatusBadgeWidget
@@ -26,20 +28,23 @@ class ServerMonitorWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
 
+    // The server reports its quiet hours; notifications then arrive without sound.
+    private var quiet = false
+
     override suspend fun doWork(): Result {
         val store = ConnectionStore(applicationContext)
         if (!store.isMonitorEnabled()) return Result.success()
 
         val client = HubApiClient(store)
         val (route, base) = client.resolveEndpoint()
-        val prevState = store.getLastServerState() // "up" | "down" | "slow" | ""
+        val prevState = store.getLastServerState() // "up" | "down" | "slow" | "offline" | ""
 
         if (route == RouteKind.OFFLINE) {
             store.recordMonitorResult("down")
             if (prevState != "down") {
                 notify(
                     id = NOTIF_ID_STATUS,
-                    title = "M700 Server Down",
+                    title = "Server Down",
                     body = "Could not reach homelab on LAN, Tailscale, or Tunnel.",
                     high = true,
                 )
@@ -51,30 +56,38 @@ class ServerMonitorWorker(
                 if (prevState != "down") {
                     notify(
                         id = NOTIF_ID_STATUS,
-                        title = "M700 API Unreachable",
+                        title = "Server API Unreachable",
                         body = "Connected via ${route.label} but /hub-api/status failed.",
                         high = true,
                     )
                 }
             } else {
-                val lanState = snap.lanAlarm?.state ?: "ok"
-                val curState = if (lanState == "slow" || lanState == "down") "slow" else "up"
+                val alarm = snap.lanAlarm
+                quiet = alarm?.quiet == true
+                val curState = snap.monitorState()
                 store.recordMonitorResult(curState)
 
                 if (prevState == "down") {
                     val temp = snap.system.tempC?.let { " • ${"%.0f".format(it)}°C" } ?: ""
                     notify(
                         id = NOTIF_ID_STATUS,
-                        title = "M700 Back Online",
-                        body = "Reachable via ${route.label} • CPU ${"%.1f".format(snap.system.cpuPercent)}%$temp",
+                        title = "Server Back Online",
+                        body = "Reachable via ${route.label} • CPU ${snap.system.cpuPercent?.let { "%.1f%%".format(it) } ?: "—"}$temp",
                         high = false,
                     )
                 } else if (curState == "slow" && prevState != "slow") {
                     val spd = snap.lanAlarm?.speed?.let { "$it Mb/s" } ?: "down"
                     notify(
                         id = NOTIF_ID_LAN,
-                        title = "M700 LAN Degraded",
+                        title = "LAN Degraded",
                         body = "eno1 link is $spd (expected 1000 Mb/s).",
+                        high = true,
+                    )
+                } else if (curState == "offline" && prevState != "offline") {
+                    notify(
+                        id = NOTIF_ID_LAN,
+                        title = "Internet Unreachable",
+                        body = "The server is up via ${route.label}, but it cannot reach the internet.",
                         high = true,
                     )
                 }
@@ -108,10 +121,11 @@ class ServerMonitorWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notif = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_stat_nodepulse)
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(if (high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setSilent(quiet)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
@@ -126,14 +140,14 @@ class ServerMonitorWorker(
 
         fun ensureChannel(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val existing = nm.getNotificationChannel(CHANNEL_ID)
-            if (existing == null) {
+            // Re-creating a channel only updates its name and description.
+            run {
                 val ch = NotificationChannel(
                     CHANNEL_ID,
-                    "M700 Server Alerts",
+                    "NodePulse alerts",
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
-                    description = "Notifies when M700 goes down, recovers, or LAN drops below 1000 Mb/s"
+                    description = "Server down or recovered, LAN below 1000 Mb/s, or internet unreachable"
                 }
                 nm.createNotificationChannel(ch)
             }

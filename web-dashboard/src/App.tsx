@@ -24,6 +24,7 @@ import {
   testLanAlarm,
 } from './api/hubClient';
 import { useHubStream } from './hooks/useHubStream';
+import { serviceKey, usePins } from './hooks/usePins';
 import type { HubMeta, RouteMode, ServiceItem, ViewId } from './types';
 import { CommandPalette } from './components/CommandPalette';
 import { ServiceDrawer } from './components/ServiceDrawer';
@@ -58,6 +59,12 @@ export default function App() {
   const [powerPicker, setPowerPicker] = useState(false);
   const [tokenModal, setTokenModal] = useState(false);
   const [tokenDraft, setTokenDraft] = useState('');
+
+  const { pins, togglePin } = usePins();
+  // Follow live updates while the drawer is open.
+  const drawerService = selectedService
+    ? snapshot?.services.find((s) => serviceKey(s) === serviceKey(selectedService)) ?? selectedService
+    : null;
 
   const toast = (msg: string) => {
     setToastMsg(msg);
@@ -96,10 +103,10 @@ export default function App() {
     setBusyAlarm(true);
     try {
       const d = await setLanAlarm(next);
-      toast(`LAN Alarm turned ${d.enabled ? 'ON' : 'OFF'}`);
+      toast(`Alarm turned ${d.enabled ? 'ON' : 'OFF'}`);
       refresh();
     } catch (e) {
-      toast(`LAN Alarm error: ${e instanceof Error ? e.message : 'failed'}`);
+      toast(`Alarm error: ${e instanceof Error ? e.message : 'failed'}`);
     } finally {
       setBusyAlarm(false);
     }
@@ -108,7 +115,7 @@ export default function App() {
   const handleTestAlarm = async () => {
     try {
       await testLanAlarm();
-      toast('LAN alarm test beep triggered');
+      toast('Test alarm played on the server speaker');
     } catch (e) {
       toast(`Alarm test failed: ${e instanceof Error ? e.message : 'failed'}`);
     }
@@ -168,7 +175,7 @@ export default function App() {
           <div className="flex h-14 items-center justify-between border-b border-zinc-200 px-3 dark:border-zinc-800">
             {!collapsed && (
               <div className="min-w-0 px-1">
-                <div className="truncate text-sm font-bold">M700 Hub v2</div>
+                <div className="truncate text-sm font-bold">NodePulse</div>
                 <div className="truncate text-[11px] text-zinc-500">homelab · :80</div>
               </div>
             )}
@@ -273,7 +280,7 @@ export default function App() {
 
             {!snapshot ? (
               <div className="flex h-64 items-center justify-center text-sm text-zinc-500">
-                Connecting to M700 hub stream…
+                Connecting to NodePulse…
               </div>
             ) : (
               <>
@@ -290,6 +297,9 @@ export default function App() {
                     onTestAlarm={handleTestAlarm}
                     onTogglePihole={handleTogglePihole}
                     onOpenReboot={() => setPowerPicker(true)}
+                    pins={pins}
+                    onTogglePin={togglePin}
+                    onSelectService={setSelectedService}
                   />
                 )}
                 {view === 'webapps' && (
@@ -300,7 +310,12 @@ export default function App() {
                   />
                 )}
                 {view === 'services' && (
-                  <ServicesView services={snapshot.services} onSelectService={setSelectedService} />
+                  <ServicesView
+                    services={snapshot.services}
+                    pins={pins}
+                    onTogglePin={togglePin}
+                    onSelectService={setSelectedService}
+                  />
                 )}
                 {view === 'telemetry' && <TelemetryView snapshot={snapshot} />}
                 {view === 'hyper120' && <Hyper120SpeedtestView />}
@@ -344,7 +359,10 @@ export default function App() {
 
       {/* Service Slide-Over Drawer */}
       <ServiceDrawer
-        service={selectedService}
+        service={drawerService}
+        routeMode={routeMode}
+        pinned={drawerService ? pins.includes(serviceKey(drawerService)) : false}
+        onTogglePin={togglePin}
         stopBlocked={stopBlocked}
         onClose={() => setSelectedService(null)}
         onRefresh={refresh}
@@ -416,7 +434,7 @@ export default function App() {
             className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-semibold">M700 Hub API Bearer Token</h3>
+            <h3 className="text-base font-semibold">NodePulse API Bearer Token</h3>
             <p className="mt-1 text-xs text-zinc-500">
               Stored locally in your browser&apos;s localStorage only. Never bundled in code.
             </p>

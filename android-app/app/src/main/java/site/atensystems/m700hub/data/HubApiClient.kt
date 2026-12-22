@@ -19,14 +19,8 @@ import java.util.concurrent.TimeUnit
 class HubApiClient(private val store: ConnectionStore) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
-    private val sseHttp = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.SECONDS)
-        .build()
+    private val http get() = sharedHttp
+    private val sseHttp get() = sharedSseHttp
 
     @Volatile
     var activeRoute: RouteKind = RouteKind.OFFLINE
@@ -37,15 +31,12 @@ class HubApiClient(private val store: ConnectionStore) {
         private set
 
     /**
-     * Auto-failover: LAN -> Tailscale -> Tunnel (read-only).
+     * Auto mode fails over LAN -> Tailscale -> Tunnel (read-only). A fixed mode only tries that URL.
      */
     suspend fun resolveEndpoint(): Pair<RouteKind, String> = withContext(Dispatchers.IO) {
         val cfg = store.load()
-        val candidates = buildList {
-            if (cfg.lanUrl.isNotBlank()) add(RouteKind.LAN to cfg.lanUrl)
-            if (cfg.tailscaleUrl.isNotBlank()) add(RouteKind.TAILSCALE to cfg.tailscaleUrl)
-            if (cfg.tunnelUrl.isNotBlank()) add(RouteKind.TUNNEL to cfg.tunnelUrl)
-        }
+        val mode = store.getRouteMode()
+        val candidates = routeCandidates(cfg, mode)
         for ((kind, url) in candidates) {
             if (probe("$url/hub-api/v2/meta")) {
                 activeRoute = kind
@@ -54,8 +45,9 @@ class HubApiClient(private val store: ConnectionStore) {
             }
         }
         activeRoute = RouteKind.OFFLINE
-        activeBaseUrl = cfg.lanUrl
-        RouteKind.OFFLINE to cfg.lanUrl
+        val fallback = if (mode == RouteMode.AUTO) cfg.lanUrl else candidates.firstOrNull()?.second.orEmpty()
+        activeBaseUrl = fallback
+        RouteKind.OFFLINE to fallback
     }
 
     private fun probe(url: String): Boolean = try {
@@ -92,6 +84,27 @@ class HubApiClient(private val store: ConnectionStore) {
         http.newCall(req).execute().use { resp ->
             check(resp.isSuccessful) { "HTTP ${resp.code}" }
             json.decodeFromString(resp.body?.string() ?: "{}")
+        }
+    }
+
+    suspend fun fetchActivity(baseUrl: String = activeBaseUrl): ActivityResponse =
+        getJson(baseUrl, "/hub-api/activity")
+
+    suspend fun fetchHistory(baseUrl: String = activeBaseUrl): HistoryResponse =
+        getJson(baseUrl, "/hub-api/history")
+
+    suspend fun fetchHyper120(range: String, baseUrl: String = activeBaseUrl): Hyper120Response =
+        getJson(baseUrl, "/hub-api/hyper120-history?range=$range")
+
+    suspend fun fetchSpeedtestHistory(baseUrl: String = activeBaseUrl): SpeedtestHistoryResponse =
+        getJson(baseUrl, "/speedtest/api/history")
+
+    private suspend inline fun <reified T> getJson(baseUrl: String, path: String): T = withContext(Dispatchers.IO) {
+        val url = baseUrl.ifBlank { resolveEndpoint().second }
+        val req = Request.Builder().url("$url$path").get().build()
+        http.newCall(req).execute().use { resp ->
+            check(resp.isSuccessful) { "HTTP ${resp.code}" }
+            json.decodeFromString<T>(resp.body?.string() ?: "{}")
         }
     }
 
@@ -213,5 +226,18 @@ class HubApiClient(private val store: ConnectionStore) {
             .header("Authorization", "Bearer $tok")
             .post(body)
             .build()
+    }
+
+    private companion object {
+        // One connection pool for the app, widgets, tiles and worker.
+        val sharedHttp: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build()
+        }
+        val sharedSseHttp: OkHttpClient by lazy {
+            sharedHttp.newBuilder().readTimeout(0, TimeUnit.SECONDS).build()
+        }
     }
 }

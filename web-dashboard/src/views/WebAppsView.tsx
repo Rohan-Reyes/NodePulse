@@ -1,5 +1,7 @@
-import { ExternalLink, Globe } from 'lucide-react';
+import { useState } from 'react';
+import { ExternalLink, Globe, Search } from 'lucide-react';
 import { APP_ICON_MAP, resolveAppUrl, type RouteMode, type ServiceItem } from '../types';
+import { chipClass, SEARCH_INPUT } from '../components/ui';
 
 interface WebAppsViewProps {
   services: ServiceItem[];
@@ -14,8 +16,20 @@ const ROUTES: Array<{ id: RouteMode; label: string }> = [
   { id: 'tunnel', label: 'Tunnel' },
 ];
 
+type Filter = 'All' | 'Online' | 'Public';
+
+const isOnline = (a: ServiceItem) => a.active === 'active' && a.port_open !== false;
+const matchesFilter = (a: ServiceItem, f: Filter) =>
+  f === 'All' || (f === 'Online' ? isOnline(a) : Boolean(a.link?.public));
+
 export function WebAppsView({ services, routeMode, onRouteModeChange }: WebAppsViewProps) {
   const apps = services.filter((s) => s.link);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('All');
+  const term = q.trim().toLowerCase();
+  const shown = apps.filter(
+    (a) => matchesFilter(a, filter) && (!term || [a.name, a.desc].some((v) => (v || '').toLowerCase().includes(term)))
+  );
 
   return (
     <div className="space-y-4">
@@ -41,11 +55,27 @@ export function WebAppsView({ services, routeMode, onRouteModeChange }: WebAppsV
         </div>
       </div>
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {(['All', 'Online', 'Public'] as const).map((f) => (
+            <button key={f} onClick={() => setFilter(f)} className={chipClass(filter === f)}>
+              {f} ({apps.filter((a) => matchesFilter(a, f)).length})
+            </button>
+          ))}
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search apps…" className={SEARCH_INPUT} />
+        </div>
+      </div>
+
+      {shown.length === 0 && <div className="py-6 text-center text-xs text-zinc-500">No apps match.</div>}
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {apps.map((app) => {
+        {shown.map((app) => {
           const href = resolveAppUrl(app.link, routeMode);
           const icon = APP_ICON_MAP[app.name];
-          const isUp = app.active === 'active' && app.port_open !== false;
+          const isUp = isOnline(app);
           return (
             <a
               key={`${app.name}-${app.unit}`}
@@ -63,7 +93,7 @@ export function WebAppsView({ services, routeMode, onRouteModeChange }: WebAppsV
                   )}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className={`h-2 w-2 rounded-full ${isUp ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                  <span className={`h-2 w-2 rounded-full ${isUp ? 'bg-emerald-500' : app.standby ? 'bg-zinc-400' : 'bg-red-500'}`} />
                   <ExternalLink className="h-3.5 w-3.5 text-zinc-400 transition group-hover:text-emerald-500" />
                 </div>
               </div>

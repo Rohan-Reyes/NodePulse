@@ -46,7 +46,7 @@ class QuickControlsWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (snap != null) "M700 Controls" else "M700 Offline",
+                        text = if (snap != null) "NodePulse" else "NodePulse • Offline",
                         style = TextStyle(fontWeight = FontWeight.Bold, color = GlanceTheme.colors.onSurface),
                     )
                     Spacer(modifier = GlanceModifier.height(8.dp))
